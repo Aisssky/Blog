@@ -1,5 +1,5 @@
 ---
-pubDate: 2026-12-01
+pubDate: 2025-02-01
 title: C++基础
 description: C++ 基础笔记：汇编与高级语言、C++ 程序结构、基本概念、字符集与运算符标点。
 section: programming
