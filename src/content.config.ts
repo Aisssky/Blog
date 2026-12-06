@@ -120,6 +120,12 @@ const notes = defineCollection({
     /** 外链（可选）：游戏上线地址 / 商店页 / 演示链接；填了卡片出现「查看 ↗」 */
     link: z.string().optional(),
 
+    /**
+     * 分区：interview = 面经（/notes/ 下半区，加密）；diary = 实习日记（上半区，公开）。
+     * 默认 interview：新建 note 忘填时不会把敏感内容误公开。
+     */
+    kind: z.enum(['interview', 'diary']).default('interview'),
+
     /** 草稿：不进任何页面 */
     draft: z.boolean().default(false),
   }),

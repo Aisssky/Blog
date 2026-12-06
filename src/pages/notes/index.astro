@@ -1,10 +1,10 @@
 ---
 /**
- * 随记列表页 /notes/ —— 整页内容加密，输入密码后才显示。
- *
- * 构建时把列表渲染成 HTML 并用 AES-GCM 加密，页面里只留密文和解锁 UI；
- * 前端 WebCrypto 用输入的密码解密后注入 DOM。密码错则校验失败，拿不到明文。
+ * 随记列表页 /notes/ —— 分两块：
+ *   上半区「实习日记」公开直出；
+ *   下半区「面经」构建时渲染成 HTML 再用 AES-GCM 加密，输入密码后前端解密注入。
  * 注意：这是前端锁，只挡「不查源码」的普通访客，不是真正的访问控制。
+ * 首页 Notes 模块仍显示全部标题与简介（用户 2026-12-06 确认保持现状）。
  */
 import PageLayout from '../../components/PageLayout.astro';
 import NotesListContent from '../../components/NotesListContent.astro';
@@ -13,43 +13,55 @@ import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { encryptNotes } from '../../lib/notes-crypto';
 import { NOTES_PASSCODE } from '../../lib/notes-passcode';
 
-const notes = (await getCollection('notes', ({ data }) => !data.draft)).sort(
+const allNotes = (await getCollection('notes', ({ data }) => !data.draft)).sort(
   // 时间正序：早的在上、新的在下（新增随记追加到列表末尾）
   (a, b) => a.data.date.valueOf() - b.data.date.valueOf(),
 );
 
-const rendered = await Promise.all(
-  notes.map(async (note) => ({ note, Content: (await render(note)).Content })),
-);
+const toRendered = async (list: typeof allNotes) =>
+  Promise.all(list.map(async (note) => ({ note, Content: (await render(note)).Content })));
 
-// 用容器把列表组件渲染成 HTML 字符串，再整体加密
+// 公开：实习日记；加密：面经（默认 kind 即 interview）
+const diaries = await toRendered(allNotes.filter((n) => n.data.kind === 'diary'));
+const interviews = await toRendered(allNotes.filter((n) => n.data.kind !== 'diary'));
+
+// 用容器把面经列表渲染成 HTML 字符串，再整体加密
 const container = await AstroContainer.create();
-const listHtml = await container.renderToString(NotesListContent, { props: { rendered } });
-const cipher = encryptNotes(listHtml, NOTES_PASSCODE);
+const interviewHtml = await container.renderToString(NotesListContent, {
+  props: { rendered: interviews },
+});
+const cipher = encryptNotes(interviewHtml, NOTES_PASSCODE);
 ---
 
 <PageLayout title="随记" description="游戏开发之外的随手记录">
   <div class="page-glass">
-    <div id="notes-lock" class="notes-lock" data-cipher={cipher}>
-      <div class="lock-icon" aria-hidden="true">🔒</div>
-      <h1 class="lock-title">随记已加密</h1>
-      <p class="lock-hint">输入密码查看内容。</p>
-      <form id="notes-lock-form" class="lock-form" autocomplete="off">
-        <input
-          id="notes-pass-input"
-          class="lock-input"
-          type="password"
-          name="passcode"
-          placeholder="密码"
-          aria-label="随记访问密码"
-          autocomplete="current-password"
-          required
-        />
-        <button class="lock-btn" type="submit">解锁</button>
-      </form>
-      <p id="notes-lock-error" class="lock-error" role="alert" hidden>密码不对，再试试。</p>
-    </div>
-    <div id="notes-vault" class="notes-vault" hidden></div>
+    <section class="notes-section">
+      <h1 class="section-heading">实习日记</h1>
+      <NotesListContent rendered={diaries} />
+    </section>
+
+    <section class="notes-section">
+      <h1 class="section-heading">面经</h1>
+      <div id="notes-lock" class="notes-lock" data-cipher={cipher}>
+        <div class="lock-icon" aria-hidden="true">🔒</div>
+        <p class="lock-hint">输入密码查看内容。</p>
+        <form id="notes-lock-form" class="lock-form" autocomplete="off">
+          <input
+            id="notes-pass-input"
+            class="lock-input"
+            type="password"
+            name="passcode"
+            placeholder="密码"
+            aria-label="面经访问密码"
+            autocomplete="current-password"
+            required
+          />
+          <button class="lock-btn" type="submit">解锁</button>
+        </form>
+        <p id="notes-lock-error" class="lock-error" role="alert" hidden>密码不对，再试试。</p>
+      </div>
+      <div id="notes-vault" class="notes-vault" hidden></div>
+    </section>
   </div>
 </PageLayout>
 
@@ -107,23 +119,29 @@ const cipher = encryptNotes(listHtml, NOTES_PASSCODE);
     padding: 26px 28px;
   }
 
+  .notes-section + .notes-section {
+    margin-top: 34px;
+    padding-top: 22px;
+    border-top: 1px solid var(--c-border-soft);
+  }
+
+  .section-heading {
+    margin: 0 0 6px;
+    font-size: 20px;
+    font-weight: 700;
+    color: #222;
+  }
+
   /* 解锁界面 */
   .notes-lock {
     text-align: center;
-    padding: 48px 16px 56px;
+    padding: 34px 16px 36px;
   }
 
   .lock-icon {
     font-size: 34px;
     line-height: 1;
     margin-bottom: 14px;
-  }
-
-  .lock-title {
-    margin: 0 0 8px;
-    font-size: 22px;
-    font-weight: 700;
-    color: #222;
   }
 
   .lock-hint {
@@ -179,7 +197,7 @@ const cipher = encryptNotes(listHtml, NOTES_PASSCODE);
     color: #c2185b;
   }
 
-  /* 随记列表（由前端解密后注入，故用全局样式） */
+  /* 随记列表（解密后注入 + 公开区直出，故用全局样式） */
   .note-list {
     margin: 0;
     padding: 0;

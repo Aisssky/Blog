@@ -159,6 +159,15 @@ collections:
     summary: '{{title}} · {{date}}'
     sortable_fields: ['date', 'title']
     fields:
+      - label: 分区
+        name: kind
+        widget: select
+        options:
+          - { label: '面经（加密）', value: interview }
+          - { label: '实习日记（公开）', value: diary }
+        default: interview
+        hint: 面经在 /notes/ 下半区，需密码解锁；实习日记在上半区，公开可见。新建默认面经，避免误公开
+
       - label: 日期
         name: date
         widget: datetime
