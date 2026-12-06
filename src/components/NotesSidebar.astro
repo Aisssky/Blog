@@ -1,0 +1,78 @@
+---
+/**
+ * Notes 侧边栏：记录统计 + 常用标签 + 月份归档。
+ *
+ * 数量与标签都从真实内容算出；月份归档是页内锚点（#month-YYYY-MM），
+ * 不新建路由，避免破坏旧链接。
+ */
+import { collectTags, groupByMonth, monthLabel, type FilterId, type Note } from '../lib/notes';
+
+interface Props {
+  notes: Note[];
+  counts: Record<FilterId, number>;
+}
+
+const { notes, counts } = Astro.props;
+const tags = collectTags(notes).slice(0, 12);
+const months = groupByMonth(notes);
+---
+
+<aside class="notes-side">
+  <section class="side-panel">
+    <h2 class="side-title">记录</h2>
+    <div class="side-stats">
+      <div class="side-stat">
+        <span>全部</span>
+        <span class="num">{counts.all}</span>
+      </div>
+      <div class="side-stat">
+        <span>实习日记</span>
+        <span class="num">{counts.internship_daily}</span>
+      </div>
+      <div class="side-stat">
+        <span>阶段总结</span>
+        <span class="num">{counts.internship_summary}</span>
+      </div>
+      <div class="side-stat">
+        <span>随手记录</span>
+        <span class="num">{counts.quick_note}</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="side-panel">
+    <h2 class="side-title">常用标签</h2>
+    {
+      tags.length > 0 ? (
+        <div class="side-tags">
+          {tags.map((tag) => (
+            <span class="side-tag">
+              {tag.name}
+              {tag.count > 1 ? ` · ${tag.count}` : ''}
+            </span>
+          ))}
+        </div>
+      ) : (
+        <p class="side-empty">还没有标签。</p>
+      )
+    }
+  </section>
+
+  <section class="side-panel">
+    <h2 class="side-title">归档</h2>
+    {
+      months.length > 0 ? (
+        <nav class="side-archive" aria-label="按月份浏览">
+          {months.map((month) => (
+            <a class="archive-link" href={`#month-${month.key}`}>
+              <span>{monthLabel(month.key)}</span>
+              <span class="count">{month.notes.length}</span>
+            </a>
+          ))}
+        </nav>
+      ) : (
+        <p class="side-empty">还没有记录。</p>
+      )
+    }
+  </section>
+</aside>

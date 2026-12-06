@@ -1,0 +1,53 @@
+---
+/**
+ * 实习专题卡片。
+ *
+ * 数量全部来自 props（由 src/lib/notes.ts 从真实内容算出），这里不写死任何数字。
+ * 没有实习记录时只显示空状态文案，不显示日期与数量。
+ */
+import type { InternshipStats } from '../lib/notes';
+
+interface Props {
+  stats: InternshipStats;
+}
+
+const { stats } = Astro.props;
+const isOngoing = stats.status === 'ongoing';
+const range = stats.start
+  ? stats.end
+    ? `${stats.start} ~ ${stats.end}`
+    : `${stats.start} 起`
+  : undefined;
+---
+
+<section class="intern-card" aria-label={stats.name}>
+  <div class="intern-head">
+    <h2 class="intern-name">{stats.name}</h2>
+    <span class={`intern-status${isOngoing ? '' : ' intern-status--ended'}`}>
+      {isOngoing ? '进行中' : '已结束'}
+    </span>
+  </div>
+
+  {
+    stats.total > 0 ? (
+      <>
+        {range && <p class="intern-range">{range}</p>}
+        <div class="intern-stats">
+          <div class="intern-stat">
+            <span class="intern-stat-num">{stats.daily}</span>
+            <span class="intern-stat-label">实习日记</span>
+          </div>
+          <div class="intern-stat">
+            <span class="intern-stat-num">{stats.summary}</span>
+            <span class="intern-stat-label">阶段总结</span>
+          </div>
+        </div>
+        <a class="intern-entry" href="#notes-timeline">
+          进入实习时间线 <span aria-hidden="true">→</span>
+        </a>
+      </>
+    ) : (
+      <p class="intern-empty">还没有实习记录。等第一条实习日记或阶段总结写出来，这里会显示起止时间与数量。</p>
+    )
+  }
+</section>

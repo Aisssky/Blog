@@ -121,10 +121,28 @@ const notes = defineCollection({
     link: z.string().optional(),
 
     /**
-     * 分区：interview = 面经（/notes/ 下半区，加密）；diary = 实习日记（上半区，公开）。
+     * 分区：interview = 面经（/notes/ 下半区，加密）；diary = 公开记录（上半区，公开）。
      * 默认 interview：新建 note 忘填时不会把敏感内容误公开。
      */
     kind: z.enum(['interview', 'diary']).default('interview'),
+
+    /**
+     * 记录类型（只对公开记录有意义，面经不填）：
+     *   internship_daily   实习日记
+     *   internship_summary 阶段总结
+     *   quick_note         随手记录
+     * 不填按 quick_note 处理，旧笔记不受影响。
+     */
+    type: z.enum(['internship_daily', 'internship_summary', 'quick_note']).optional(),
+
+    /** 实习第几天，仅实习日记用；填了时间线上显示 Day N */
+    internshipDay: z.number().int().min(0).optional(),
+
+    /** 阶段总结覆盖的起始日期 */
+    periodStart: z.coerce.date().optional(),
+
+    /** 阶段总结覆盖的结束日期 */
+    periodEnd: z.coerce.date().optional(),
 
     /** 草稿：不进任何页面 */
     draft: z.boolean().default(false),

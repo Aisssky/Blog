@@ -1,0 +1,31 @@
+---
+/**
+ * 记录类型筛选（页内切换，不跳转）。
+ *
+ * 按钮只负责切换 aria-pressed 与列表项的 hidden；
+ * 数量来自真实内容统计。窄屏横向滚动，不换行不溢出。
+ */
+import { FILTER_OPTIONS, type FilterId } from '../lib/notes';
+
+interface Props {
+  counts: Record<FilterId, number>;
+}
+
+const { counts } = Astro.props;
+---
+
+<div class="notes-filter" role="group" aria-label="记录类型筛选">
+  {
+    FILTER_OPTIONS.map((option) => (
+      <button
+        class="filter-chip"
+        type="button"
+        data-filter={option.id}
+        aria-pressed={option.id === 'all' ? 'true' : 'false'}
+      >
+        {option.label}
+        <span class="count">{counts[option.id]}</span>
+      </button>
+    ))
+  }
+</div>

@@ -1,0 +1,72 @@
+---
+/**
+ * 公开记录详情页：/notes/<id>/
+ *
+ * 只为 kind: diary（公开记录）生成静态页——面经绝不生成详情页，
+ * 否则加密区的明文会直接出现在构建产物里。
+ * 日记与阶段总结共用这一页，差异只在元信息行。
+ */
+import { render } from 'astro:content';
+import PageLayout from '../../components/PageLayout.astro';
+import { formatDate, withBase } from '../../lib/site';
+import { TYPE_LABEL, getPublicNotes, noteType, type Note } from '../../lib/notes';
+import '../../styles/notes.css';
+
+export async function getStaticPaths() {
+  const notes = await getPublicNotes();
+  return notes.map((note) => ({ params: { slug: note.id }, props: { note } }));
+}
+
+interface Props {
+  note: Note;
+}
+
+const { note } = Astro.props;
+const { Content } = await render(note);
+const type = noteType(note);
+const day = note.data.internshipDay;
+const period =
+  note.data.periodStart && note.data.periodEnd
+    ? `${formatDate(note.data.periodStart)} ~ ${formatDate(note.data.periodEnd)}`
+    : undefined;
+---
+
+<PageLayout
+  title={note.data.title ?? formatDate(note.data.date)}
+  description={note.data.description}
+>
+  <article class="note-detail">
+    <div class="note-detail-meta">
+      <span class="tl-date">{formatDate(note.data.date)}</span>
+      <span class="tl-type">{TYPE_LABEL[type]}</span>
+      {typeof day === 'number' && <span class="tl-day">Day {day}</span>}
+      {period && <span class="tl-day">{period}</span>}
+    </div>
+
+    <div class="note-detail-body">
+      <Content />
+    </div>
+
+    {
+      note.data.tags.length > 0 && (
+        <div class="tl-tags">
+          {note.data.tags.map((tag) => (
+            <span class="tl-tag">{tag}</span>
+          ))}
+        </div>
+      )
+    }
+
+    {
+      note.data.link && (
+        <a class="tl-link" href={note.data.link} target="_blank" rel="noopener noreferrer">
+          查看 ↗
+        </a>
+      )
+    }
+
+    <p class="note-detail-back">
+      <a href={withBase('/notes/')}>← 返回 Notes</a>
+    </p>
+  </article>
+</PageLayout>
