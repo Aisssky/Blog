@@ -381,6 +381,34 @@
   display: block;
 }
 
+/* 多图并排：同高、按宽高比铺满一行 */
+.content-area .img-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin: 20px 0;
+}
+
+.content-area .img-row img {
+  min-width: 0;
+  width: 0;
+  height: auto;
+  object-fit: cover;
+}
+
+/* 单图：居中限宽 */
+.content-area .img-single {
+  max-width: min(100%, 480px);
+  margin: 20px auto;
+}
+
+@media (max-width: 640px) {
+  .content-area .img-row {
+    gap: 10px;
+  }
+}
+
+
 /* ==================== 右侧留白栏 ==================== */
 .right-blank {
   width: 240px;
