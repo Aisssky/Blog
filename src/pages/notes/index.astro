@@ -3,9 +3,10 @@
  * 随记列表页 /notes/
  *
  * 结构：
- *   标题区（PageLayout）→ 类型筛选 → 时间线（公开记录）
- *   → 侧边栏（统计 / 标签 / 月份归档）→ 面经加密区（保留原实现）
- *   （实习专题卡片模块暂时移除，组件与配置仍保留，需要时加回 <NotesInternshipCard />）
+ *   标题区（PageLayout）→ 面经加密区
+ *   
+ *   公开记录模块（实习卡片 / 筛选 / 时间线 / 侧边栏）暂时整块移除，
+ *   组件、样式与笔记文件仍保留，需要时从 git 历史或组件还原。
  *
  * 面经仍然只在构建时渲染成 HTML 再用 AES-GCM 加密，输入密码后前端解密注入；
  * 这道锁只挡「不查源码」的普通访客，不是真正的访问控制。
@@ -13,24 +14,14 @@
  */
 import PageLayout from '../../components/PageLayout.astro';
 import NotesListContent from '../../components/NotesListContent.astro';
-import NotesFilter from '../../components/NotesFilter.astro';
-import NotesTimeline from '../../components/NotesTimeline.astro';
-import NotesSidebar from '../../components/NotesSidebar.astro';
 import { render } from 'astro:content';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { encryptNotes } from '../../lib/notes-crypto';
 import { NOTES_PASSCODE } from '../../lib/notes-passcode';
-import {
-  countByType,
-  getPrivateNotes,
-  getPublicNotes,
-} from '../../lib/notes';
+import { getPrivateNotes } from '../../lib/notes';
 import '../../styles/notes.css';
 
-const publicNotes = await getPublicNotes();
 const privateNotes = await getPrivateNotes();
-
-const counts = countByType(publicNotes);
 
 // 面经：用容器渲染成 HTML 字符串，再整体加密（顺序保持正序，不动既有锚点互链）
 const rendered = await Promise.all(
@@ -48,18 +39,6 @@ const cipher = encryptNotes(interviewHtml, NOTES_PASSCODE);
   description="记录日常、实习经历，以及那些值得留下的思考。"
   subtitle="记录日常、实习经历，以及那些值得留下的思考。"
 >
-  <div class="notes-layout">
-    <div class="notes-main">
-      <div class="page-glass">
-        <NotesFilter counts={counts} />
-        <NotesTimeline notes={publicNotes} />
-        <p class="tl-empty" id="filter-empty" hidden>这个类型下还没有记录。</p>
-      </div>
-    </div>
-
-    <NotesSidebar notes={publicNotes} counts={counts} />
-  </div>
-
   <div class="page-glass notes-section">
     <section>
       <h2 class="section-heading">面经</h2>
@@ -85,34 +64,6 @@ const cipher = encryptNotes(interviewHtml, NOTES_PASSCODE);
     </section>
   </div>
 </PageLayout>
-
-<script>
-  /**
-   * 记录类型筛选：页内切换，不跳转。
-   * 只操作 hidden 属性，月份分组在「没有可见记录」时整组隐藏。
-   */
-  const chips = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-filter]'));
-  const items = Array.from(document.querySelectorAll<HTMLElement>('.tl-item'));
-  const groups = Array.from(document.querySelectorAll<HTMLElement>('.tl-group'));
-  const empty = document.getElementById('filter-empty');
-
-  function apply(filter: string) {
-    for (const chip of chips) {
-      chip.setAttribute('aria-pressed', String(chip.dataset.filter === filter));
-    }
-    for (const item of items) {
-      item.hidden = filter !== 'all' && item.dataset.type !== filter;
-    }
-    for (const group of groups) {
-      group.hidden = !group.querySelector('.tl-item:not([hidden])');
-    }
-    if (empty) empty.hidden = Boolean(document.querySelector('.tl-item:not([hidden])'));
-  }
-
-  for (const chip of chips) {
-    chip.addEventListener('click', () => apply(chip.dataset.filter ?? 'all'));
-  }
-</script>
 
 <script is:inline define:vars={{}}>
   (async () => {
