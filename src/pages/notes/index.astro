@@ -3,8 +3,9 @@
  * 随记列表页 /notes/
  *
  * 结构：
- *   标题区（PageLayout）→ 实习专题卡片 → 类型筛选 → 时间线（公开记录）
+ *   标题区（PageLayout）→ 类型筛选 → 时间线（公开记录）
  *   → 侧边栏（统计 / 标签 / 月份归档）→ 面经加密区（保留原实现）
+ *   （实习专题卡片模块暂时移除，组件与配置仍保留，需要时加回 <NotesInternshipCard />）
  *
  * 面经仍然只在构建时渲染成 HTML 再用 AES-GCM 加密，输入密码后前端解密注入；
  * 这道锁只挡「不查源码」的普通访客，不是真正的访问控制。
@@ -12,7 +13,6 @@
  */
 import PageLayout from '../../components/PageLayout.astro';
 import NotesListContent from '../../components/NotesListContent.astro';
-import NotesInternshipCard from '../../components/NotesInternshipCard.astro';
 import NotesFilter from '../../components/NotesFilter.astro';
 import NotesTimeline from '../../components/NotesTimeline.astro';
 import NotesSidebar from '../../components/NotesSidebar.astro';
@@ -24,7 +24,6 @@ import {
   countByType,
   getPrivateNotes,
   getPublicNotes,
-  internshipStats,
 } from '../../lib/notes';
 import '../../styles/notes.css';
 
@@ -32,7 +31,6 @@ const publicNotes = await getPublicNotes();
 const privateNotes = await getPrivateNotes();
 
 const counts = countByType(publicNotes);
-const stats = internshipStats(publicNotes);
 
 // 面经：用容器渲染成 HTML 字符串，再整体加密（顺序保持正序，不动既有锚点互链）
 const rendered = await Promise.all(
@@ -52,8 +50,6 @@ const cipher = encryptNotes(interviewHtml, NOTES_PASSCODE);
 >
   <div class="notes-layout">
     <div class="notes-main">
-      <NotesInternshipCard stats={stats} />
-
       <div class="page-glass">
         <NotesFilter counts={counts} />
         <NotesTimeline notes={publicNotes} />

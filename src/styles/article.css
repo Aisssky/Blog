@@ -381,12 +381,13 @@
   display: block;
 }
 
-/* 多图并排：同高、按宽高比铺满一行 */
+/* 多图并排：同高、按宽高比铺满一行，整体收窄居中 */
 .content-area .img-row {
   display: flex;
   align-items: flex-start;
   gap: 16px;
-  margin: 20px 0;
+  max-width: 540px;
+  margin: 20px auto;
 }
 
 .content-area .img-row img {
@@ -396,9 +397,11 @@
   object-fit: cover;
 }
 
-/* 单图：居中限宽 */
+/* 单图：居中限宽，竖图按高度再收一道，避免一张图占满整屏 */
 .content-area .img-single {
-  max-width: min(100%, 480px);
+  max-width: min(100%, 380px);
+  max-height: 460px;
+  width: auto;
   margin: 20px auto;
 }
 
