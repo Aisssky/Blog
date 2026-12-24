@@ -176,12 +176,15 @@ gemini2月份的时候和我说的……其实当时我不太喜欢Gemini，一�
 
 今年一共参与的三次项目，一次是飘渺；一次是大工的朋友邀请我来打金海豚，但是那次实在是很可惜没有完赛，不过还蛮开心的，和大家讨论游戏的过程很有意思；一次是盛趣举办的他们的ai游戏平台的开荒赛，因为限定用ai开发所以我就直接solo投了三个在盛趣实践期间的作业项目，结果三个全部都中了何意味！？除了金海豚那次的流产了以外剩下的两个比赛都得到了提名，很开心能够享受做游戏的过程，很高兴能遇见大家，我们做一辈子游戏吧！
 
-分享一下今年整理的画：
+
+今年鬼童丸对弈竞猜一直输！于是画之！
 
 <div class="img-row">
   <img src="/images/uploads/aisssky-2026-gamedev/img-20.webp" alt="95927dc446b5ad3a7bf98b44010235fd.jpg" style="flex: 0.463 1 0; aspect-ratio: 889 / 1920;" />
   <img src="/images/uploads/aisssky-2026-gamedev/img-21.webp" alt="d9375570273bf073c52b044457dc98f0_720.jpg" style="flex: 0.764 1 0; aspect-ratio: 1260 / 1650;" />
 </div>
+
+分享一下今年整理的画：
 
 <div class="img-row">
   <img src="/images/uploads/aisssky-2026-gamedev/img-19.webp" alt="8d2054365f09d7f9c5f82da1cc6007b0_720.jpg" style="flex: 0.686 1 0; aspect-ratio: 1280 / 1865;" />
