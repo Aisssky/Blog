@@ -1,13 +1,316 @@
 ---
 pubDate: 2026-12-24
 title: tinyrenderer学习笔记
-description: tinyrenderer 学习笔记：tgaimage.h 的 TGAHeader / TGAColor / TGAImage 结构，以及从向量插值推导到第一次直线绘制的实现尝试。
+description: tinyrenderer 学习笔记：光栅化的由来、软光栅与硬光栅的区别，以及 tgaimage.h、Bresenham 直线算法与四次 line() 迭代的实现过程。
 section: courses
 category: graphics
 tags: [图形学, tinyrenderer, 渲染, 学习笔记]
 ---
 
-在正式开始学习/复习前，需要了解头文件`tgaimage.h`
+在正式开始学习/复习前，需要了解tinyrenderer是一个经典的**软光栅**学习项目。
+
+## 为什么会出现光栅化？
+
+先想一个最简单的问题：
+
+**计算机是怎么把一个三维世界变成屏幕上的一张图片的？**
+
+假设我们有一个三维模型：
+
+![image.png](/images/uploads/tinyrenderer-notes/img-01.webp)
+
+这个模型由很多三角形组成，每个三角形由三个顶点构成。
+
+但是，显示器并不认识：
+
+- 三维坐标
+
+- 三角形
+
+- 顶点
+
+- 法线
+
+- 纹理坐标
+
+- 光照方程
+
+显示器最终只能显示一个个像素。
+
+例如，分辨率为 1920×1080 的显示器，本质上需要得到 2,073,600 个像素的颜色。
+
+这就产生了一个核心问题：
+
+**如何将三维空间中的几何信息，转换成二维屏幕上的像素颜色？**
+
+这个过程就是图形渲染中的核心工作之一。
+
+而 Rasterization（光栅化）就是解决这个问题的一种方法。
+
+![image.png](/images/uploads/tinyrenderer-notes/img-02.webp)
+
+光栅化主要解决两件事：
+
+1. 一个三角形应该覆盖屏幕上的哪些像素？
+
+2. 这些像素最终应该呈现什么颜色？
+
+注意，光栅化并不等于完整渲染。完整渲染还包括几何变换、裁剪、光照、纹理等其他步骤。
+
+## 为什么又出现了软光栅和硬光栅？
+
+理解这个问题，需要先认识计算机发展的一个背景。
+
+早期计算机并没有今天这样强大的 GPU。
+
+如果要生成一张三维图像，就需要由 CPU 执行大量计算。
+
+例如，一个三角形需要：
+
+1. 计算三个顶点的屏幕坐标。
+
+2. 计算三角形覆盖区域。
+
+3. 判断哪些像素在三角形内部。
+
+4. 计算这些像素的深度。
+
+5. 计算这些像素的颜色。
+
+6. 将颜色写入图像缓冲区。
+
+当场景中只有几个三角形时，CPU 完全能够完成这些工作。
+
+但当场景中有几十万甚至几百万个三角形时，问题就出现了。
+
+**光栅化需要大量重复、规则、并行的数学计算。**
+
+CPU 虽然擅长复杂的通用计算，但传统 CPU 架构并不是专门为海量像素并行处理设计的。
+
+于是，图形硬件开始承担越来越多的图形处理工作。
+
+最终形成了我们今天熟悉的 GPU 图形渲染管线。
+
+这里就产生了两种实现思路：
+
+- **软光栅Software Rasterization**
+
+光栅化算法由软件实现，通常由 **CPU** 执行。程序员自己编写三角形遍历、像素覆盖、深度测试、插值等逻辑。
+
+- **硬光栅Hardware Rasterization**
+
+光栅化工作由 **GPU** 中专门的硬件单元执行。程序员提交绘制指令、顶点和资源，由 GPU 图形管线完成光栅化。
+
+这里有一个非常重要的认知：
+
+**软光栅和硬光栅不是两种不同的光栅化数学原理，而是光栅化的两种实现方式。**
+
+它们要解决的是同一个问题，只是执行主体不同。
+
+### 软光栅具体指什么？
+
+我们通过一个三角形来理解。
+
+假设现在屏幕上有一个三角形：
+
+我们需要把它转换成像素。
+
+如果使用软光栅，程序员需要自己完成以下工作。
+
+1. **第一步：顶点变换**
+
+把模型空间中的三维顶点转换到屏幕坐标系。
+
+2. **第二步：确定三角形覆盖区域**
+
+计算三角形在屏幕上的包围盒
+
+3. **第三步：判断像素是否在三角形内部**
+
+遍历包围盒中的像素，使用边函数或者重心坐标判断
+
+4. **第四步：计算像素颜色**
+
+5. **第五步：写入帧缓冲**
+
+这就是一个最基本的软件光栅化过程。
+
+你会发现：
+
+这里并没有什么神秘的东西。本质上就是用 CPU 程序，把三角形转换成像素。这也是TinyRenderer的核心思想。
+
+### 硬光栅具体指什么？
+
+硬光栅做的事情其实一样。区别在于，程序员不需要自己编写完整的三角形像素覆盖算法。
+
+例如使用 OpenGL：
+
+```C++
+glBindVertexArray(VAO);
+
+glDrawElements(
+    GL_TRIANGLES,
+    indexCount,
+    GL_UNSIGNED_INT,
+    nullptr
+);
+```
+
+这条绘制指令提交给 GPU 后，GPU 会执行相应的图形管线工作。
+
+简化后的流程如下：
+
+1. **Vertex Shader**顶点变换
+
+2. **Primitive Assembly / Clipping**图元组装与裁剪
+
+3. **Rasterization**GPU 硬件确定覆盖的采样点
+
+4. **Fragment Shader**计算片元颜色
+
+5. **Depth / Stencil / Blending**深度、模板与混合测试
+
+6. **Framebuffer**最终图像
+
+需要注意，现代 GPU 管线还有大量细节，这里只是帮助理解的简化流程。
+
+GPU 内部有专门的光栅化硬件负责三角形覆盖判断等工作。而程序员通常通过Shader控制顶点处理和片元处理，并通过API配置其他管线状态。
+
+所以，硬光栅并不是说程序员什么都不用管，而是不用亲自实现底层光栅化硬件的工作机制。
+
+## 为什么要研究软光栅？GPU 已经这么强了，为什么还要自己实现？
+
+如果 GPU 已经有了成熟的光栅化硬件，为什么还需要软光栅？
+
+我认为主要有四个原因。
+
+1. **理解 GPU 的工作原理**
+
+你在 OpenGL 中调用：
+
+```C++
+glDrawElements(...);
+```
+
+就能完成三角形绘制。
+
+但你可能不知道 GPU 内部到底如何：
+
+- 判断像素是否在三角形内部？
+
+- 计算深度？
+
+- 插值 UV？
+
+- 进行深度测试？
+
+- 处理共享边？
+
+软光栅让你亲自实现这些过程。
+
+2. **研究和验证图形学算法**
+
+例如：
+
+- 自己设计光栅化算法。
+
+- 对比不同三角形遍历方法。
+
+- 实现新的抗锯齿算法。
+
+- 研究深度缓冲精度。
+
+- 研究不同插值方式的效果。
+
+3. **理解 CPU 和 GPU 的架构差异**
+
+你可以研究：
+
+- SIMD。
+
+- 多线程。
+
+- Cache。
+
+- Tile-Based Rasterization。
+
+- 内存带宽。
+
+- 数据局部性。
+
+这实际上已经涉及计算机体系结构和高性能计算。
+
+4. **某些场景下软件渲染仍然有价值**
+
+例如：
+
+- 没有 GPU 的环境。
+
+- GPU 功能不适用的特殊渲染需求。
+
+- 离线渲染和软件模拟。
+
+- 需要完全控制渲染过程的研究项目。
+
+所以软光栅并不是已经被淘汰的技术。
+
+## 建立一个正确的知识框架
+
+## 计算机图形渲染
+
+目标：将几何、材质、光照等信息转换成图像
+
+**光栅化 Rasterization**
+
+确定几何图元覆盖哪些屏幕采样位置
+
+**软光栅**
+
+Software
+
+CPU 执行软件算法
+
+自己实现覆盖判断、插值等
+
+**硬光栅**
+
+Hardware
+
+GPU 硬件执行
+
+专用硬件完成光栅化
+
+再强调三个容易混淆的概念：
+
+另外，光栅化不是唯一的渲染方法。例如 Ray Tracing（光线追踪）采用不同的几何可见性计算思路，也可以与光栅化结合使用。
+
+## 在开始之前
+
+在正式学习 TinyRenderer 之前，先想明白：
+
+**假设屏幕上有一个三角形 ABC，它在三维空间中已经完成了投影，变成了二维屏幕上的三角形。**
+
+现在有一个像素 P。我们需要解决：
+
+1. 怎么判断 P 在不在三角形 ABC 内部？
+
+2. 如果 P 在三角形内部，怎么知道它应该是什么颜色？
+
+3. 如果 P 同时被两个三角形覆盖，应该显示哪个三角形？
+
+这三个问题分别引出了：
+
+- **重心坐标 / Edge Function**：判断覆盖关系。
+
+- **插值 / Shader**：计算像素属性和颜色。
+
+- **Z-Buffer**：解决前后遮挡关系。
+
+这三就是进入软光栅世界最重要的入口。
+
+## 代码
+
+头文件`tgaimage.h`
 
 ```C++
 #pragma once
@@ -41,31 +344,31 @@ struct TGAColor {
 
 struct TGAImage {
     enum Format { GRAYSCALE=1, RGB=3, RGBA=4 };
-    
+
     TGAImage() = default;
-    
+
     TGAImage(const int w, const int h, const int bpp, TGAColor c = {});
-    
+
     bool  read_tga_file(const std::string filename);
-    
+
     bool write_tga_file(const std::string filename, const bool vflip=true, const bool rle=true) const;
-    
+
     void flip_horizontally();
-    
+
     void flip_vertically();
-    
+
     TGAColor get(const int x, const int y) const;
-    
+
     void set(const int x, const int y, const TGAColor &c);
-    
+
     int width()  const;
     int height() const;
-    
+
 private:
     bool   load_rle_data(std::ifstream &in);
-    
+
     bool unload_rle_data(std::ofstream &out) const;
-    
+
     int w = 0, h = 0;
     std::uint8_t bpp = 0;
     std::vector<std::uint8_t> data = {};
@@ -89,7 +392,7 @@ constexpr TGAColor yellow  = {  0, 200, 255, 255};
 int main(int argc, char** argv) {
     constexpr int width  = 64;
     constexpr int height = 64;
-    
+
     //在栈上构造一个TGImage类型的对象framebuffer
     TGAImage framebuffer(width, height, TGAImage::RGB);
 
@@ -110,19 +413,19 @@ int main(int argc, char** argv) {
 
 关于图片预览，其实vsc里面有大量好用的插件，挑一个能跑就行了。
 
-![image.png](/images/uploads/tinyrenderer-notes/img-01.webp)
+![image.png](/images/uploads/tinyrenderer-notes/img-03.webp)
 
-## 第一次尝试
+### 第一次尝试
 
 这个公式本质上就是 “从 A 出发，朝 B 走 t 比例的位移” ，
 
-![image.png](/images/uploads/tinyrenderer-notes/img-02.webp)
+![image.png](/images/uploads/tinyrenderer-notes/img-04.webp)
 
 推导过程：
 
 把"从 A 走到 B"写成向量运算
 
-位移向量是 b - a。走其中 t 比例，就是 t·(b-a)。从 a 出发加上这段位移：`P(t) = a + t·(b - a)`
+位移向量是 b - a。走其中 t 比例，就是 t·(b - a)。从 a 出发加上这段位移：`P(t) = a + t·(b - a)`
 
 ```C++
 x(t) = aₓ + t·(bₓ - aₓ)
@@ -174,4 +477,74 @@ int main(int argc, char** argv) {
 }
 ```
 
-![image.png](/images/uploads/tinyrenderer-notes/img-03.webp)
+![image.png](/images/uploads/tinyrenderer-notes/img-05.webp)
+
+### 第二次尝试
+
+注意我们定义$x$为 的$t$函数，但也可以反过来，定义$t(x) = \frac{x - a_x}{b_x - a_x}$，然后 $y(t)$像之前一样计算。这样我就可以在 `x` 上做循环而不是 `t`，这样样本数量就会根据片段长度有所调整。小心！整数除法，比如 `（x-ax）/（bx-ax），` 可能是 bug 的来源。
+
+```Python
+void line(int ax, int ay, int bx, int by, TGAImage &framebuffer, TGAColor color) {
+
+    for (int x=ax; x<=bx; x++) {
+        float t = (x-ax) / static_cast<float>(bx-ax);
+
+       int y = std::round( ay + (by-ay)*t );
+        framebuffer.set(x, y, color);
+    }
+}
+```
+
+将除法映射到浮点数。这是最终的图片：
+
+![image.png](/images/uploads/tinyrenderer-notes/img-06.webp)
+
+**另外有个逻辑问题，**
+
+循环是 `for (int x=ax; x<=bx; x++)`。当 `ax > bx` 时，循环一次都不会执行，所以 `line(cx, cy, bx, by, ...)` 和 `line(cx, cy, ax, ay, ...)` 什么也画不出来。线比较陡的时候（比如 a→b 这条线），点也会断开。这正好是 我们接下来要处理的问题：起点在右边时交换两个端点，线很陡时交换 x 和 y。
+
+```C++
+void line(int ax, int ay, int bx, int by, TGAImage &framebuffer, TGAColor color) {
+    if (ax>bx) { // make it left−to−right
+        std::swap(ax, bx);
+        std::swap(ay, by);
+    }
+    for (int x=ax; x<=bx; x++) {
+        float t = (x-ax) / static_cast<float>(bx-ax);
+        int y = std::round( ay + (by-ay)*t );
+        framebuffer.set(x, y, color);
+    }
+}
+```
+
+把端点互换，让分段从左到右。因此，绿色线条再次出现。注意黄线不可见：此时黄线和红线的呼叫完全相同，因此红线完全覆盖了黄色线。
+
+![image.png](/images/uploads/tinyrenderer-notes/img-07.webp)
+
+### 第三次尝试
+
+```C++
+void line(int ax, int ay, int bx, int by, TGAImage &framebuffer, TGAColor color) {
+    bool steep = std::abs(ax-bx) < std::abs(ay-by);
+    if (steep) { // if the line is steep, we transpose the image
+        std::swap(ax, ay);
+        std::swap(bx, by);
+    }
+    if (ax>bx) { // make it left−to−right
+        std::swap(ax, bx);
+        std::swap(ay, by);
+    }
+    for (int x=ax; x<=bx; x++) {
+        float t = (x-ax) / static_cast<float>(bx-ax);
+        int y = std::round( ay + (by-ay)*t );
+        if (steep) // if transposed, de−transpose
+            framebuffer.set(y, x, color);
+        else
+            framebuffer.set(x, y, color);
+    }
+}
+```
+
+![image.png](/images/uploads/tinyrenderer-notes/img-08.webp)
+
+### 第四次尝试
