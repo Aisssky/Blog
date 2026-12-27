@@ -38,8 +38,8 @@ export interface TaxonomySection {
 export const SECTIONS: TaxonomySection[] = [
   {
     id: 'programming',
-    name: '编程基础',
-    english: 'Programming',
+    name: '计算机基础',
+    english: 'Computer Science',
     description: '编程语言、通用技术与计算机基础知识。',
     icon: 'code',
     categories: [
@@ -48,6 +48,7 @@ export const SECTIONS: TaxonomySection[] = [
       { id: 'stl', name: 'STL', description: '标准模板库与泛型编程。' },
       { id: 'dsa', name: '数据结构与算法', description: '数据结构与算法。' },
       { id: 'os', name: '操作系统', description: '操作系统原理。' },
+      { id: 'graphics', name: '计算机图形学', description: '计算机图形学与渲染。' },
       { id: 'misc', name: '其他编程基础', description: '其他编程基础知识。' },
     ],
   },
@@ -59,7 +60,6 @@ export const SECTIONS: TaxonomySection[] = [
     icon: 'course',
     categories: [
       { id: 'design-patterns', name: '设计模式', description: '面向对象设计模式。' },
-      { id: 'graphics', name: '计算机图形学', description: '计算机图形学与渲染。' },
       { id: 'modeling', name: '三维建模', description: '三维建模理论与技术。' },
       { id: 'computer-organization', name: '计算机组成原理', description: '计算机组成原理。' },
       { id: 'computer-network', name: '计算机网络', description: '计算机网络。' },

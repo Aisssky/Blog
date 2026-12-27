@@ -1,7 +1,7 @@
 ---
 pubDate: 2026-12-23
 title: 2026的Aisssky与游戏开发
-description: 2026 年度总结：从独立游戏项目、AI 焦虑、求职投递到入职 HABBY，以及为什么选择游戏开发。
+description: 2026 年度总结：从独立游戏项目、AI 焦虑、求职投递到终于入行，以及为什么选择游戏开发。
 section: thoughts
 category: summary
 tags: [年度总结, 游戏开发, 随笔]

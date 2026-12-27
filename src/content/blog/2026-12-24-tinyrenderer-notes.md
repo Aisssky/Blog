@@ -2,7 +2,7 @@
 pubDate: 2026-12-24
 title: tinyrenderer学习笔记
 description: tinyrenderer 学习笔记：光栅化的由来、软光栅与硬光栅的区别，以及 tgaimage.h、Bresenham 直线算法与四次 line() 迭代的实现过程。
-section: courses
+section: programming
 category: graphics
 tags: [图形学, tinyrenderer, 渲染, 学习笔记]
 ---
