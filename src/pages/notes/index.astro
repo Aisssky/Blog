@@ -10,7 +10,7 @@
  *
  * 面经仍然只在构建时渲染成 HTML 再用 AES-GCM 加密，输入密码后前端解密注入；
  * 这道锁只挡「不查源码」的普通访客，不是真正的访问控制。
- * 首页 Notes 模块仍显示全部标题与简介（用户 2026-12-06 确认保持现状）。
+ * 首页不再放 Notes 模块（2026-12-27 用户要求移除），随记只在 /notes/ 下。
  */
 import PageLayout from '../../components/PageLayout.astro';
 import NotesListContent from '../../components/NotesListContent.astro';

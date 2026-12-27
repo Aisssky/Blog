@@ -1,6 +1,6 @@
 ---
 /**
- * 首页：固定背景 + Hero + Writing + Notes + Selected。
+ * 首页：固定背景 + Hero + Writing + Selected。
  *
  * 彻底去掉了 Tailwind Play CDN 与 Google Fonts ——
  * 前者每次访问都要现编译一遍样式，后者在国内直连不通，
@@ -9,7 +9,6 @@
 import Layout from '../layouts/Layout.astro';
 import SiteBackground from '../components/SiteBackground.astro';
 import SiteHeader from '../components/SiteHeader.astro';
-import { getCollection } from 'astro:content';
 import { getPublishedPosts } from '../lib/posts';
 import { formatDate, postPath, withBase, SITE } from '../lib/site';
 
@@ -17,10 +16,7 @@ const posts = (await getPublishedPosts())
   .slice()
   .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
 
-/** 随记：游戏开发之外的记录，时间正序（旧的在上、新的在下），首页只放最近 5 条 */
-const notes = (await getCollection('notes', ({ data }) => !data.draft))
-  .sort((a, b) => a.data.date.valueOf() - b.data.date.valueOf())
-  .slice(-5);
+// 随记不上首页：面经私密、实习日记在 /notes/ 下，首页只放 Writing 与 Selected
 
 const currently = [
   { k: 'Building', v: '个人博客 · Astro + Decap CMS' },
@@ -81,52 +77,6 @@ const currently = [
                   </a>
                 </li>
               ))
-            }
-          </ul>
-        </section>
-
-        <!-- Notes：游戏开发之外的随记，排版和 Writing 一致，全部在 /notes/ -->
-        <section class="panel reveal" id="notes">
-          <div class="panel-head">
-            <h2 class="eyebrow">Notes</h2>
-            <a class="view-all" href={withBase('/notes/')}>View all →</a>
-          </div>
-
-          <ul class="entry-list">
-            {
-              notes.length ? (
-                notes.map((note) => (
-                  <li>
-                    <a
-                      class={`entry${note.data.cover ? ' entry--work' : ''}`}
-                      href={note.data.link || withBase('/notes/')}
-                      target={note.data.link ? '_blank' : undefined}
-                      rel={note.data.link ? 'noopener' : undefined}
-                    >
-                      {note.data.cover && (
-                        <img class="entry-thumb" src={withBase(note.data.cover)} alt="" loading="lazy" />
-                      )}
-                      <span class="entry-body">
-                        <span class="entry-title">{note.data.title ?? '（无题）'}</span>
-                        {note.data.description && (
-                          <span class="entry-desc">{note.data.description}</span>
-                        )}
-                        {note.data.tags?.length ? (
-                          <span class="entry-tags">{note.data.tags.slice(0, 2).join(' · ')}</span>
-                        ) : null}
-                      </span>
-                      <span class="entry-arrow" aria-hidden="true">{note.data.link ? '↗' : '→'}</span>
-                    </a>
-                  </li>
-                ))
-              ) : (
-                <li>
-                  <span class="entry entry--plain is-muted">
-                    <span class="entry-title">暂无记录</span>
-                    <span class="entry-note">往 src/content/notes/ 丢一个 .md 就会出现</span>
-                  </span>
-                </li>
-              )
             }
           </ul>
         </section>
@@ -271,12 +221,6 @@ const currently = [
     border: 1px solid var(--c-border);
     border-radius: var(--radius);
     padding: 26px 28px;
-  }
-
-  /* 站内锚点 #notes：往下留出 fixed 头部的高度，
-     这样从外部链接（如 /#notes）进来不会被导航条压住 */
-  #notes {
-    scroll-margin-top: calc(var(--header-h) + 16px);
   }
 
   .panel-head {

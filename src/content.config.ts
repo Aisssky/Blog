@@ -108,7 +108,7 @@ const notes = defineCollection({
     /** 标题，可以不写（无题随记就只有日期和正文） */
     title: z.string().optional(),
 
-    /** 一句话说明，会显示在首页 Notes 列表里 */
+    /** 一句话说明，会显示在 /notes/ 列表里 */
     description: z.string().optional(),
 
     /** 标签 */
