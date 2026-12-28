@@ -511,6 +511,14 @@
   margin: 8px 0 20px;
 }
 
+/* ---------- 2025 年度报告：整篇为邮件/通知截图 ----------
+   宽条截图要满宽才能看清字，高图则压一道高度，避免单张占满一屏。 */
+.content-area[data-post*="chaohuaxishi-2025"] p > img {
+  max-height: 260px;
+  width: auto;
+  margin: 0 auto;
+}
+
 /* ---------- 赛博朋克开发日志：正文配图收敛尺寸 + 前后对比并列 ----------
    用 data-post 限定作用域，避免影响其他文章（如设计模式那批大图）。 */
 .content-area[data-post*="cyberpunk-devlog"] p > img {
