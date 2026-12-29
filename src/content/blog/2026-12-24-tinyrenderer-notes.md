@@ -378,6 +378,8 @@ private:
 
 ## Bresenham 的线条绘制算法
 
+这一章的主题是怎么把一条连续线段变成屏幕上的一串整数像素，Bresenham是这条探索路线的终点，而不是起点。
+
 ```C++
 #include "tgaimage.h"
 
@@ -415,25 +417,6 @@ int main(int argc, char** argv) {
 
 ![image.png](/images/uploads/tinyrenderer-notes/img-03.webp)
 
-### 第一次尝试
-
-这个公式本质上就是 “从 A 出发，朝 B 走 t 比例的位移” ，
-
-![image.png](/images/uploads/tinyrenderer-notes/img-04.webp)
-
-推导过程：
-
-把"从 A 走到 B"写成向量运算
-
-位移向量是 b - a。走其中 t 比例，就是 t·(b - a)。从 a 出发加上这段位移：`P(t) = a + t·(b - a)`
-
-```C++
-x(t) = aₓ + t·(bₓ - aₓ)
-y(t) = aᵧ + t·(bᵧ - aᵧ)
-```
-
-代码为：
-
 ```C++
 #include "tgaimage.h"
 #include <cmath>
@@ -445,13 +428,7 @@ constexpr TGAColor blue    = {255, 128,  64, 255};
 constexpr TGAColor yellow  = {  0, 200, 255, 255};
 
 //函数
-void line(int ax, int ay, int bx, int by, TGAImage &framebuffer, TGAColor color) {
-    for (float t=0.; t<1.; t+=.02) {
-        int x = std::round( ax + (bx-ax)*t );
-        int y = std::round( ay + (by-ay)*t );
-        framebuffer.set(x, y, color);
-    }
-}
+void line(int ax, int ay, int bx, int by, TGAImage &framebuffer, TGAColor color);
 
 int main(int argc, char** argv) {
     constexpr int width  = 64;
@@ -465,7 +442,7 @@ int main(int argc, char** argv) {
     //绘制线段
     line(ax, ay, bx, by, framebuffer, blue);
     line(cx, cy, bx, by, framebuffer, green);
-    line(cx, cy, ax, ay, framebuffer, yellow);
+    line(cx, cy, ax, ay, framebuffer, yellow);//测试黄线
     line(ax, ay, cx, cy, framebuffer, red);
 
     framebuffer.set(ax, ay, white);
@@ -477,11 +454,52 @@ int main(int argc, char** argv) {
 }
 ```
 
+### 第一次尝试
+
+```C++
+x(t) = aₓ + t·(bₓ - aₓ)
+y(t) = aᵧ + t·(bᵧ - aᵧ)
+```
+
+这个公式本质上就是 “从 A 出发，朝 B 走 t 比例的位移” ，
+
+![image.png](/images/uploads/tinyrenderer-notes/img-04.webp)
+
+推导过程：
+
+把"从 A 走到 B"写成向量运算
+
+位移向量是 b - a。走其中 t 比例，就是 t·(b-a)。从 a 出发加上这段位移：`P(t) = a + t·(b - a)`
+
+代码为：
+
+```C++
+void line(int ax, int ay, int bx, int by, TGAImage &framebuffer, TGAColor color) {
+    for (float t=0.; t<1.; t+=.02) {
+        int x = std::round( ax + (bx-ax)*t );
+        int y = std::round( ay + (by-ay)*t );
+        framebuffer.set(x, y, color);
+    }
+}
+```
+
+照搬参数方程：t 从 0 到 1，每次加 0.02，算出点后取整。
+
 ![image.png](/images/uploads/tinyrenderer-notes/img-05.webp)
+
+两个问题：
+
+1. **黄线从红线后面露出来**。黄 c→a 和红 a→c 是同一条线段、只是两端传入的顺序相反。但 t 的采样格子是固定的（0, .02, .04…），从 a 往 c 取和从 c 往 a 取，落到像素格上的四舍五入结果并不相同 → 两个方向画出的像素集合不一样。画线本应与方向无关。
+
+2. **红线有缺口**。红线横跨 62-7=55 列，至少要有 55 个像素；但 t += .02 只有约 51 个采样点。采样点比像素列还少，必然漏格。
+
+**根因**：采样步长按“t 的比例”固定死，不跟线段长短挂钩。短线浪费，长线不够。
 
 ### 第二次尝试
 
-注意我们定义$x$为 的$t$函数，但也可以反过来，定义$t(x) = \frac{x - a_x}{b_x - a_x}$，然后 $y(t)$像之前一样计算。这样我就可以在 `x` 上做循环而不是 `t`，这样样本数量就会根据片段长度有所调整。小心！整数除法，比如 `（x-ax）/（bx-ax），` 可能是 bug 的来源。
+注意我们定义$x$为 的$t$函数，但也可以反过来，定义$t(x) = \frac{x - a_x}{b_x - a_x}$，然后 $y(t)$像之前一样计算。这样我就可以在 `x` 上做循环而不是 `t`，这样样本数量就会根据片段长度有所调整。
+
+小心整数除法，比如 `（x-ax）/（bx-ax），` 可能是 bug 的来源。
 
 ```Python
 void line(int ax, int ay, int bx, int by, TGAImage &framebuffer, TGAColor color) {
@@ -494,6 +512,18 @@ void line(int ax, int ay, int bx, int by, TGAImage &framebuffer, TGAColor color)
     }
 }
 ```
+
+思路变了：**不再循环 t，而是循环 x**。每个整数列 x 一定画一个像素，t 由 x 反算出来：t(x) = (x-ax)/(bx-ax)。这样采样数自动等于线段横向长度。
+
+- **static_cast\<float\> 不能省**：两边都是 int 的话 (x-ax)/(bx-ax) 是整数除法，余数会被截掉，t 就永远是 0 或 1。
+
+- **红线缺口没了**：55 列每列都采一个点，斜率 \< 1，y 每列最多走一格。
+
+但这一版又显出两个问题：
+
+1. 绿线消失了。绿线调用是 line(c, b)，ax=cx=62, bx=12。for (int x=62; x\<=12; x++) 一次都不执行。循环默认了“终点在右边”。
+
+2. 蓝线还是一段一段的。蓝线 a→b 是 dx=5, dy=34，x 只从 7 到 12 只有 6 列，y 要在 34 行里变化——每列必须一次跳好几行，中间全空着。按 x 循环只适合“横向更长”的线。
 
 将除法映射到浮点数。这是最终的图片：
 
@@ -521,23 +551,27 @@ void line(int ax, int ay, int bx, int by, TGAImage &framebuffer, TGAColor color)
 
 ![image.png](/images/uploads/tinyrenderer-notes/img-07.webp)
 
+但是陡的蓝线仍然有洞。交换只能修方向，修不了“竖着比横着长”。
+
 ### 第三次尝试
+
+给陡线做转置：
 
 ```C++
 void line(int ax, int ay, int bx, int by, TGAImage &framebuffer, TGAColor color) {
     bool steep = std::abs(ax-bx) < std::abs(ay-by);
-    if (steep) { // if the line is steep, we transpose the image
+    if (steep) {  // 陡线：把图转置
         std::swap(ax, ay);
         std::swap(bx, by);
     }
-    if (ax>bx) { // make it left−to−right
+    if (ax>bx) { // 保证从左到右
         std::swap(ax, bx);
         std::swap(ay, by);
     }
     for (int x=ax; x<=bx; x++) {
         float t = (x-ax) / static_cast<float>(bx-ax);
         int y = std::round( ay + (by-ay)*t );
-        if (steep) // if transposed, de−transpose
+        if (steep) // 写回时转置回来
             framebuffer.set(y, x, color);
         else
             framebuffer.set(x, y, color);
@@ -545,6 +579,44 @@ void line(int ax, int ay, int bx, int by, TGAImage &framebuffer, TGAColor color)
 }
 ```
 
+- steep = \|Δx\| \< \|Δy\|：线更竖直时，把每个点的 x、y 对调。结构上相当于先把整张图转置，陡线就变缓线了。
+
+- 转置后照常按 x 循环；蓝线 (7,3)→(12,37) 变成 (3,7)→(37,12)，x 有 35 列可循环，y 变化很小的步长，洞就没了。
+
+- 写像素时 set(y, x) 再转置回来，落回原图位置。
+
 ![image.png](/images/uploads/tinyrenderer-notes/img-08.webp)
 
 ### 第四次尝试
+
+不改结果，只改速度，而且是在第三版已经正确的代码上优化：
+
+- Round 1：把 round(ay + (by-ay)*t) 换成增量 float y += (by-ay)/(bx-ax)，省掉每列一次除法+round。
+
+- Round 2：y 改回 int，引入 float error：每列 error += \|dy\|/dx，error \> 0.5 就 y += ±1; error -= 1。
+
+- Round 3：把 error 放大成整数 ierror，去掉浮点：
+
+## 三角形光栅化
+
+## 重心坐标
+
+## 隐藏面消除
+
+## 最朴素的相机处理
+
+## 更好的相机
+
+## 着色
+
+## 更多数据！
+
+## 切线空间
+
+## 阴影映射
+
+## 环境光遮蔽
+
+## 附赠：卡通着色
+
+## 后记
